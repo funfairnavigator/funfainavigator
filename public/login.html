@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login · FunFair Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { min-height: 100vh; display: grid; place-items: center; padding: 1.2rem;
+    background: linear-gradient(160deg, #cfe7fb, #fde1ec 60%, #fff7e8); }
+  .box { width: 100%; max-width: 430px; }
+  .box h1 { color: var(--purple-dark); font-size: 2rem; }
+  .pw { position: relative; } .pw button { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); }
+  .demo { background: var(--cream); border-radius: 14px; padding: .8rem 1rem; font-size: .92rem; margin-top: 1.2rem; }
+  .demo code { background: #fff; padding: .1rem .4rem; border-radius: 6px; }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .shake { animation: shake .35s; } @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  .tabs { display: flex; gap: .5rem; margin-bottom: 1.2rem; }
+  .tabs a { flex: 1; text-align: center; padding: .55rem; border-radius: 999px; font-weight: 800; text-decoration: none; background: var(--cream); color: var(--muted); }
+  .tabs a[aria-current="page"] { background: var(--purple); color: #fff; }
+</style>
+</head>
+<body>
+<main class="card box" id="box">
+  <p><a href="index.html">Back to welcome</a></p>
+  <h1 id="title">Administrator login</h1>
+  <div id="error" class="msg error hidden" role="alert"></div>
+  <form id="form" novalidate>
+    <div class="field"><label for="username">Username</label><input id="username" autocomplete="username" required></div>
+    <div class="field"><label for="password">Password</label>
+      <div class="pw"><input id="password" type="password" autocomplete="current-password" required>
+        <button type="button" class="btn ghost small" id="toggle" aria-label="Show password">Show</button></div></div>
+    <button class="btn" id="submit" style="width:100%;justify-content:center" type="submit">Log in</button>
+  </form>
+  <div class="demo"><strong>Demo account</strong><br>
+    Administrator: <code>admin</code> / <code>Admin@123</code></div>
+</main>
+<script src="js/common.js"></script>
+<script>
+
+  // Already logged in? Go straight to the dashboard.
+  FF.api('/api/auth/me').then((u) => { if (u) location.href = 'dashboard.html'; }).catch(() => {});
+
+  const pw = document.getElementById('password'), toggle = document.getElementById('toggle');
+  toggle.addEventListener('click', () => {
+    const show = pw.type === 'password'; pw.type = show ? 'text' : 'password';
+    toggle.textContent = show ? 'Hide' : 'Show'; toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+
+  const err = document.getElementById('error'), btn = document.getElementById('submit');
+  function showError(m) {
+    err.textContent = m; err.classList.remove('hidden'); FF.sound.error();
+    const box = document.getElementById('box'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+  }
+  document.getElementById('form').addEventListener('submit', async (e) => {
+    e.preventDefault(); err.classList.add('hidden');
+    const username = document.getElementById('username').value.trim(), password = pw.value;
+    if (!username) return showError('Enter your username.');
+    if (!password) return showError('Enter your password.');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Checking…';
+    try {
+      await FF.api('/api/auth/login', { method: 'POST', body: { username, password } });
+      FF.sound.success(); btn.textContent = 'Welcome!';
+      setTimeout(() => { location.href = 'dashboard.html'; }, 400);
+    } catch (ex) { btn.disabled = false; btn.textContent = 'Log in'; showError(ex.message); }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FunFair Navigator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { overflow-x: hidden; }
+  .sky { min-height: 100vh; position: relative; overflow: hidden;
+    background: linear-gradient(#b7dcfb 0%, #e3f1ff 45%, #fff2e0 75%, #ffe3ef 100%); display: grid; grid-template-rows: auto 1fr auto; }
+  .cloud { position: absolute; background: #fff; border-radius: 999px; opacity: .9; filter: blur(.3px); animation: drift linear infinite; }
+  .cloud::before, .cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+  .cloud::before { width: 50%; height: 160%; left: 14%; top: -70%; } .cloud::after { width: 38%; height: 130%; right: 14%; top: -45%; }
+  .c1 { width: 150px; height: 40px; top: 12%; animation-duration: 70s; left: -200px; }
+  .c2 { width: 110px; height: 30px; top: 26%; animation-duration: 95s; animation-delay: -40s; left: -200px; }
+  .c3 { width: 190px; height: 48px; top: 8%; animation-duration: 120s; animation-delay: -80s; left: -250px; }
+  @keyframes drift { to { transform: translateX(calc(100vw + 450px)); } }
+  .balloon { position: absolute; bottom: -90px; width: 44px; height: 56px; border-radius: 50% 50% 46% 46%; animation: rise linear infinite; }
+  .balloon::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 46px; background: rgba(43,35,71,.35); }
+  .b1 { left: 8%; background: var(--pink); animation-duration: 22s; } .b2 { left: 30%; background: var(--mint); animation-duration: 28s; animation-delay: -9s; }
+  .b3 { left: 72%; background: #ffd66b; animation-duration: 25s; animation-delay: -16s; } .b4 { left: 90%; background: var(--blue); animation-duration: 31s; animation-delay: -4s; }
+  @keyframes rise { to { transform: translateY(-120vh) translateX(26px); } }
+
+  header.top { padding: 1.1rem 1.6rem; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 3; }
+  .logo { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--purple-dark); display: flex; align-items: center; gap: .6rem; }
+  .logo svg { width: 38px; height: 38px; }
+
+  .stage { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem; padding: 1rem 2rem 0; max-width: 1180px; margin: 0 auto; width: 100%; }
+  .hero h1 { font-size: clamp(2.4rem, 5.5vw, 4.2rem); color: var(--purple-dark); }
+  .hero p.tag { font-family: var(--font-display); font-size: 1.5rem; color: var(--pink); margin: 0 0 .6rem; font-weight: 600; }
+  .hero p.lead { font-size: 1.12rem; max-width: 34ch; color: #3d3560; }
+  .menu { display: grid; gap: .8rem; grid-template-columns: 1fr 1fr; margin-top: 1.6rem; max-width: 460px; }
+  .menu .btn { justify-content: center; }
+  .menu .wide { grid-column: 1 / -1; font-size: 1.15rem; padding: 1rem; }
+  .intro { animation: intro .9s cubic-bezier(.2,.9,.3,1.2) both; }
+  @keyframes intro { from { opacity: 0; transform: translateY(26px) scale(.97); } to { opacity: 1; transform: none; } }
+
+  .scene { position: relative; aspect-ratio: 1 / 1; max-height: 560px; width: 100%; }
+  .scene svg { width: 100%; height: 100%; overflow: visible; }
+  .wheel { transform-origin: 250px 190px; animation: spin 40s linear infinite; }
+  .cabin { animation: counter 40s linear infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes spin { to { transform: rotate(360deg); } } @keyframes counter { to { transform: rotate(-360deg); } }
+  .carousel-top { animation: bob 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .horse { animation: gallop 2.4s ease-in-out infinite; transform-box: fill-box; }
+  .horse:nth-child(2) { animation-delay: -.8s; } .horse:nth-child(3) { animation-delay: -1.6s; }
+  @keyframes gallop { 50% { transform: translateY(-10px); } }
+  .bulb { animation: blink 1.4s steps(2, jump-none) infinite; } .bulb:nth-child(even) { animation-delay: -.7s; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .walker { animation: stroll 18s linear infinite; } .walker.w2 { animation-duration: 24s; animation-direction: reverse; }
+  @keyframes stroll { from { transform: translateX(-30px); } to { transform: translateX(420px); } }
+  .legA, .legB { transform-box: fill-box; transform-origin: top center; animation: step .5s ease-in-out infinite alternate; }
+  .legB { animation-direction: alternate-reverse; }
+  @keyframes step { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+
+  .ground { height: 90px; background: linear-gradient(#bfeccf, #9ddcb7); position: relative; z-index: 2; margin-top: -20px; }
+  footer.foot { text-align: center; padding: .8rem; color: var(--muted); font-size: .9rem; background: #9ddcb7; position: relative; z-index: 3; }
+
+  @media (max-width: 820px) { .stage { grid-template-columns: 1fr; padding: .5rem 1.2rem 0; } .scene { max-height: 340px; order: -1; } .menu { max-width: none; } }
+</style>
+</head>
+<body>
+<div class="sky">
+  <span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span>
+  <span class="balloon b1"></span><span class="balloon b2"></span><span class="balloon b3"></span><span class="balloon b4"></span>
+
+  <header class="top">
+    <div class="logo">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="18" r="13" fill="none" stroke="#6f4fb8" stroke-width="3"/><circle cx="20" cy="18" r="3" fill="#f08cb0"/><path d="M20 5v26M7 18h26M10.8 8.8l18.4 18.4M29.2 8.8L10.8 27.2" stroke="#6f4fb8" stroke-width="1.6"/><path d="M12 38l8-12 8 12" fill="none" stroke="#6f4fb8" stroke-width="3" stroke-linejoin="round"/></svg>
+      FunFair Navigator
+    </div>
+    <button class="btn ghost small" id="btnSettings">Settings</button>
+  </header>
+
+  <main class="stage">
+    <section class="hero intro">
+      <p class="tag">Explore, Navigate, Manage.</p>
+      <h1>Find your way around the funfair.</h1>
+      <p class="lead">Pick a ride, a snack stand or the first aid centre and watch your character walk the shortest route on a living funfair map.</p>
+      <nav class="menu" aria-label="Main menu">
+        <a class="btn pink wide" href="explore.html">Explore as visitor</a>
+        <a class="btn blue" href="login.html">Admin login</a>
+        <button class="btn ghost" id="btnAbout">About</button>
+        <button class="btn ghost" id="btnHelp">Help</button>
+      </nav>
+    </section>
+
+    <section class="scene" aria-hidden="true">
+      <svg viewBox="0 0 520 520">
+        <!-- Ferris wheel -->
+        <path d="M250 190 L190 440 M250 190 L310 440" stroke="#b9a3e6" stroke-width="10" stroke-linecap="round"/>
+        <g class="wheel">
+          <circle cx="250" cy="190" r="140" fill="none" stroke="#6f4fb8" stroke-width="6"/>
+          <circle cx="250" cy="190" r="96" fill="none" stroke="#c9b6ee" stroke-width="3"/>
+          <g stroke="#8b6fd1" stroke-width="3">
+            <path d="M250 50V330M110 190H390M151 91L349 289M349 91L151 289"/>
+          </g>
+          <g>
+            <g class="bulbs">
+              <circle class="bulb" cx="250" cy="50" r="5" fill="#ffd66b"/><circle class="bulb" cx="349" cy="91" r="5" fill="#ffd66b"/>
+              <circle class="bulb" cx="390" cy="190" r="5" fill="#ffd66b"/><circle class="bulb" cx="349" cy="289" r="5" fill="#ffd66b"/>
+              <circle class="bulb" cx="250" cy="330" r="5" fill="#ffd66b"/><circle class="bulb" cx="151" cy="289" r="5" fill="#ffd66b"/>
+              <circle class="bulb" cx="110" cy="190" r="5" fill="#ffd66b"/><circle class="bulb" cx="151" cy="91" r="5" fill="#ffd66b"/>
+            </g>
+            <rect class="cabin" x="232" y="52" width="36" height="28" rx="8" fill="#f08cb0"/>
+            <rect class="cabin" x="331" y="93" width="36" height="28" rx="8" fill="#b9ecd6"/>
+            <rect class="cabin" x="372" y="192" width="36" height="28" rx="8" fill="#a8d3f6"/>
+            <rect class="cabin" x="331" y="291" width="36" height="28" rx="8" fill="#ffd66b"/>
+            <rect class="cabin" x="232" y="332" width="36" height="28" rx="8" fill="#f08cb0"/>
+            <rect class="cabin" x="133" y="291" width="36" height="28" rx="8" fill="#b9ecd6"/>
+            <rect class="cabin" x="92" y="192" width="36" height="28" rx="8" fill="#a8d3f6"/>
+            <rect class="cabin" x="133" y="93" width="36" height="28" rx="8" fill="#ffd66b"/>
+          </g>
+          <circle cx="250" cy="190" r="14" fill="#f08cb0" stroke="#6f4fb8" stroke-width="4"/>
+        </g>
+        <!-- Carousel -->
+        <g transform="translate(40 350)">
+          <ellipse cx="80" cy="132" rx="84" ry="14" fill="rgba(43,35,71,.15)"/>
+          <rect x="10" y="100" width="140" height="26" rx="8" fill="#f08cb0"/>
+          <rect x="18" y="52" width="6" height="52" fill="#e9dff5"/><rect x="76" y="52" width="6" height="52" fill="#e9dff5"/><rect x="136" y="52" width="6" height="52" fill="#e9dff5"/>
+          <g class="horse"><rect x="26" y="70" width="26" height="14" rx="7" fill="#fff"/></g>
+          <g class="horse"><rect x="88" y="70" width="26" height="14" rx="7" fill="#b9ecd6"/></g>
+          <g class="horse"><rect x="118" y="76" width="22" height="12" rx="6" fill="#a8d3f6"/></g>
+          <g class="carousel-top"><path d="M0 54 L80 8 L160 54 Z" fill="#6f4fb8"/><path d="M0 54 Q20 64 40 54 Q60 64 80 54 Q100 64 120 54 Q140 64 160 54" fill="#c9b6ee"/><circle cx="80" cy="6" r="6" fill="#ffd66b"/></g>
+        </g>
+        <!-- Food stall -->
+        <g transform="translate(330 400)">
+          <ellipse cx="70" cy="86" rx="76" ry="10" fill="rgba(43,35,71,.15)"/>
+          <rect x="8" y="30" width="124" height="54" rx="6" fill="#fff"/>
+          <path d="M0 30 L140 30 L128 4 L12 4 Z" fill="#f08cb0"/>
+          <path d="M12 4h24v26H12zM60 4h24v26H60zM108 4h20l12 26h-32z" fill="#fff" opacity=".8"/>
+          <rect x="24" y="48" width="36" height="22" rx="4" fill="#b9ecd6"/><rect x="76" y="48" width="44" height="22" rx="4" fill="#a8d3f6"/>
+        </g>
+        <!-- Walking visitors -->
+        <g transform="translate(40 470)">
+          <g class="walker"><g>
+            <circle cx="0" cy="-34" r="7" fill="#f6c9a0"/><rect x="-7" y="-27" width="14" height="18" rx="6" fill="#6f4fb8"/>
+            <rect class="legA" x="-6" y="-10" width="5" height="14" rx="2.5" fill="#2b2347"/><rect class="legB" x="1" y="-10" width="5" height="14" rx="2.5" fill="#2b2347"/>
+          </g></g>
+          <g class="walker w2"><g transform="translate(60 0)">
+            <circle cx="0" cy="-34" r="7" fill="#e8b48a"/><rect x="-7" y="-27" width="14" height="18" rx="6" fill="#f08cb0"/>
+            <rect class="legA" x="-6" y="-10" width="5" height="14" rx="2.5" fill="#2b2347"/><rect class="legB" x="1" y="-10" width="5" height="14" rx="2.5" fill="#2b2347"/>
+          </g></g>
+        </g>
+      </svg>
+    </section>
+  </main>
+  <div class="ground"></div>
+  <footer class="foot">CSC508 Data Structure project · Weighted undirected graph, BFS, DFS and Dijkstra</footer>
+</div>
+
+<script src="js/common.js"></script>
+<script>
+  document.getElementById('btnAbout').addEventListener('click', () => {
+    FF.openModal('<h2>About FunFair Navigator</h2>' +
+      '<p>FunFair Navigator models the funfair as a <strong>weighted undirected graph</strong>. Every location is a vertex and every walking path is an edge with a distance in metres.</p>' +
+      '<p>Routes are found with <strong>Dijkstra\'s algorithm</strong>, written by hand in JavaScript, on an adjacency list built from an SQLite database.</p>' +
+      '<p><button class="btn" data-close>Close</button></p>');
+  });
+  document.getElementById('btnHelp').addEventListener('click', () => {
+    FF.openModal('<h2>How to use it</h2>' +
+      '<p><strong>Visitors:</strong> choose Explore as visitor, pick a character, then click any building (or search) and press Navigate. Your character walks the shortest route found by Dijkstra.</p>' +
+      '<p><strong>Map controls:</strong> mouse wheel or pinch to zoom, drag to pan, the mini map jumps the camera, + and - keys zoom, arrow keys pan.</p>' +
+      '<p><strong>On the map:</strong> switch between day and night with the moon button, and turn the background music on or off with the music button.</p>' +
+      '<p><strong>Administrators:</strong> see staff-only places, edit the map (add, move and remove vertices and edges), close paths and run the Graph Algorithm Laboratory.</p>' +
+      '<p>The demo administrator account is listed on the login page.</p><p><button class="btn" data-close>Close</button></p>');
+  });
+  document.getElementById('btnSettings').addEventListener('click', () => {
+    const m = FF.openModal('<h2>Settings</h2>' +
+      '<div class="field"><label><input type="checkbox" id="setMute" style="width:auto"> Mute sounds</label></div>' +
+      '<div class="field"><label><input type="checkbox" id="setReduce" style="width:auto"> Reduce motion</label></div>' +
+      '<div class="field"><label><input type="checkbox" id="setMusic" style="width:auto"> Background music on the map</label></div>' +
+      '<div class="field"><label for="setVol">Music volume</label><input type="range" id="setVol" min="0" max="1" step="0.05" style="padding:0"></div>' +
+      '<div class="field"><label for="setTheme">Map theme</label><select id="setTheme"><option value="day">Day</option><option value="night">Night</option></select></div>' +
+      '<p><button class="btn" data-close>Done</button></p>');
+    const mute = m.el.querySelector('#setMute'), red = m.el.querySelector('#setReduce');
+    mute.checked = FF.settings.muted; red.checked = FF.settings.reducedMotion;
+    const mus = m.el.querySelector('#setMusic'), vol = m.el.querySelector('#setVol'), th = m.el.querySelector('#setTheme');
+    mus.checked = FF.settings.music; vol.value = FF.settings.musicVolume; th.value = FF.settings.theme;
+    mus.addEventListener('change', () => { FF.settings.music = mus.checked; FF.store.set('ff_music', mus.checked); });
+    vol.addEventListener('input', () => FF.music.setVolume(Number(vol.value)));
+    th.addEventListener('change', () => { FF.settings.theme = th.value; FF.saveSettings(); });
+    mute.addEventListener('change', () => { FF.settings.muted = mute.checked; FF.saveSettings(); });
+    red.addEventListener('change', () => { FF.settings.reducedMotion = red.checked; FF.saveSettings(); });
+  });
+</script>
+</body>
+</html>

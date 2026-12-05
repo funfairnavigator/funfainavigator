@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Algorithm Laboratory · FunFair Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { background: #f6f0ff; }
+  .lab { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 1.2rem; align-items: start; }
+  @media (max-width: 1080px) { .lab { grid-template-columns: 1fr; } }
+  .controls { display: flex; flex-wrap: wrap; gap: .8rem; align-items: flex-end; }
+  .controls .field { margin: 0; min-width: 130px; }
+  .player { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; margin-top: .9rem; }
+  .player .stepno { font-weight: 800; color: var(--purple-dark); margin-left: auto; }
+  .player input[type=range] { width: 130px; padding: 0; }
+  svg.g { width: 100%; height: auto; background: radial-gradient(circle at 30% 20%, #fff, #faf6ff); border-radius: 18px; border: 2px solid var(--line); display: block; }
+  svg.g .edge { stroke: #c9bfe0; stroke-width: 3; transition: stroke .25s, stroke-width .25s; }
+  svg.g .edge.staff { stroke: #9cc3ea; }
+  svg.g .edge.closed { stroke: #e7a1b0; stroke-dasharray: 8 6; }
+  svg.g .edge.tree { stroke: #7fcbab; stroke-width: 5; }
+  svg.g .edge.active { stroke: #f59e0b; stroke-width: 7; }
+  svg.g .edge.path { stroke: #6f4fb8; stroke-width: 8; }
+  svg.g .wt { font: 800 13px var(--font-body); fill: #6b6485; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+  svg.g .vx circle { fill: #fff; stroke: #4b3a6e; stroke-width: 3; transition: fill .25s, r .25s; }
+  svg.g .vx text.id { font: 700 18px var(--font-display); fill: #2b2347; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  svg.g .vx text.nm { font: 700 11px var(--font-body); fill: #6b6485; text-anchor: middle; pointer-events: none; }
+  svg.g .vx text.d { font: 800 12px var(--font-body); fill: #6f4fb8; text-anchor: middle; pointer-events: none; }
+  svg.g .vx.frontier circle { fill: #ffe9a8; } svg.g .vx.visited circle { fill: #b9ecd6; }
+  svg.g .vx.current circle { fill: #f08cb0; r: 25; } svg.g .vx.path circle { fill: #c9b6ee; stroke: #4b3489; }
+  svg.g .vx.neighbour circle { stroke: #f59e0b; stroke-width: 5; }
+  svg.g .vx.unusable circle { fill: #eee; stroke: #bbb; } svg.g .vx.unusable text { fill: #aaa; }
+  .legend { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: .6rem; font-size: .84rem; font-weight: 700; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #4b3a6e; margin-right: .3rem; vertical-align: -2px; background: var(--c); }
+  .ds { display: flex; flex-wrap: wrap; gap: .35rem; min-height: 40px; align-items: center; padding: .5rem; background: var(--cream); border-radius: 12px; }
+  .ds.stack { flex-direction: column-reverse; align-items: stretch; }
+  .ds .cell { background: #fff; border: 2px solid #4b3a6e; border-radius: 10px; padding: .25rem .6rem; font: 700 1rem var(--font-display); text-align: center; }
+  .ds .cell.head { background: #f08cb0; }
+  .ds .cell small { font: 800 .75rem var(--font-body); color: var(--muted); }
+  .ds .tag { font: 800 .72rem var(--font-body); color: var(--muted); }
+  .panel h3 { font-size: 1rem; margin: 1rem 0 .4rem; color: var(--purple-dark); }
+  .panel h3:first-child { margin-top: 0; }
+  table.dist td, table.dist th { text-align: center; padding: .3rem .2rem; font-size: .88rem; }
+  table.dist td.chg { background: #fff1c9; font-weight: 800; }
+  table.dist td.fin { background: #d9f4e6; }
+  .msgnow { background: var(--purple); color: #fff; border-radius: 14px; padding: .7rem .9rem; font-weight: 700; margin-top: .9rem; min-height: 3rem; }
+  .log { max-height: 220px; overflow: auto; font-size: .85rem; margin: 0; padding-left: 1.6rem; }
+  .log li { padding: .15rem 0; color: var(--muted); } .log li.now { color: var(--ink); font-weight: 800; background: #fff1c9; border-radius: 6px; }
+  .log li { cursor: pointer; }
+  .cx { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; } .cx div { background: var(--cream); border-radius: 12px; padding: .5rem .7rem; } .cx b { display: block; font: 700 1.1rem var(--font-display); color: var(--purple-dark); }
+  pre.code { background: #2b2347; color: #f1eaff; border-radius: 12px; padding: .8rem; font-size: .8rem; overflow: auto; margin: 0; }
+  pre.code .hl { background: #6f4fb8; color: #fff; display: inline-block; width: 100%; border-radius: 4px; }
+  details summary { cursor: pointer; font-weight: 800; color: var(--purple-dark); }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>Graph Algorithm Laboratory</h1><p>Runs the real BFS, DFS and Dijkstra code on the live funfair graph, then replays every recorded step.</p></div>
+  </div>
+  <section class="card">
+    <div class="controls">
+      <div class="field"><label>Algorithm</label><div class="chips" id="algo">
+        <button class="chip" data-a="bfs" aria-pressed="true">Breadth-First Search</button><button class="chip" data-a="dfs" aria-pressed="false">Depth-First Search</button><button class="chip" data-a="dijkstra" aria-pressed="false">Dijkstra</button></div></div>
+      <div class="field"><label for="start">Start vertex</label><select id="start"></select></div>
+      <div class="field" id="endWrap"><label for="end">Destination</label><select id="end"></select></div>
+      <div class="field"><label for="as">Graph seen by</label><select id="as"><option value="admin">Staff / admin (all open paths)</option><option value="visitor">Visitor (public only)</option></select></div>
+      <button class="btn pink" id="run"></button>
+    </div>
+    <div class="player">
+      <button class="btn small" id="play"></button><button class="btn ghost small" id="prev"></button><button class="btn ghost small" id="next"></button><button class="btn ghost small" id="reset"></button>
+      <label style="display:flex;gap:.4rem;align-items:center;margin:0" for="spd">Speed <input id="spd" type="range" min="1" max="10" value="5"></label>
+      <span class="stepno" id="stepno">Step 0 / 0</span>
+    </div>
+  </section>
+  <div class="lab">
+    <section class="card">
+      <svg class="g" id="svg" role="img" aria-label="Graph diagram"></svg>
+      <div class="legend"><span style="--c:#fff">Unvisited</span><span style="--c:#ffe9a8">In queue / stack / heap</span><span style="--c:#f08cb0">Current</span><span style="--c:#b9ecd6">Visited</span><span style="--c:#c9b6ee">Shortest path</span>
+        <span style="--c:#eee">Not usable</span><small>Dashed red = closed path · blue = staff-only path</small></div>
+      <div class="msgnow" id="msg" aria-live="polite">Choose an algorithm and press Run.</div>
+      <h3 style="color:var(--purple-dark);margin:1rem 0 .3rem">Step-by-step execution log</h3>
+      <ol class="log" id="log"></ol>
+    </section>
+    <aside class="card panel" id="side"></aside>
+  </div>
+  <section class="card">
+    <details><summary>Adjacency list viewer (the data structure behind every algorithm)</summary><div id="adj" style="margin-top:.8rem"></div></details>
+  </section>
+</main>
+<script src="js/common.js"></script>
+<script src="js/icons.js"></script>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id), esc = FF.esc, I = FFIcons.ui;
+  if (!(await FF.staffNav('graph-lab.html'))) return;
+  $('run').innerHTML = `${I('play', 16)} Run`; $('prev').innerHTML = `${I('reset', 16)} Previous`; $('next').innerHTML = `${I('skip', 16)} Next step`; $('reset').innerHTML = `${I('stop', 16)} Reset`;
+  let graph = null, algo = 'bfs', result = null, step = -1, timer = null;
+
+  const INFO = {
+    bfs: { name: 'Breadth-First Search', time: 'O(V + E)', space: 'O(V)',
+      text: 'BFS explores the graph level by level. It uses a FIFO queue: the start vertex is enqueued, then each dequeued vertex enqueues its unvisited neighbours. Vertices close to the start are visited first. Neighbours are processed in alphabetical order so the result is repeatable.',
+      code: ['bfs(start):', '  mark start visited; queue.enqueue(start)', '  while queue not empty:', '    current = queue.dequeue(); order.push(current)', '    for each usable neighbour n of current:', '      if n not visited:', '        mark n visited; queue.enqueue(n)', '      else skip n'],
+      line: { start: 1, dequeue: 3, enqueue: 6, skip: 7, done: 2 } },
+    dfs: { name: 'Depth-First Search', time: 'O(V + E)', space: 'O(V)',
+      text: 'DFS goes as deep as possible along one branch before backtracking. This implementation is recursive; a Stack mirrors the call stack so you can watch vertices being pushed when visited and popped when there is nothing left to explore (backtracking).',
+      code: ['dfs(current):', '  mark current visited; stack.push(current)', '  for each usable neighbour n of current:', '    if n not visited:', '      dfs(n)            // go deeper', '    else skip n', '  stack.pop()           // backtrack'],
+      line: { visit: 1, explore: 4, skip: 5, backtrack: 6, done: 0 } },
+    dijkstra: { name: "Dijkstra's shortest path", time: 'O((V + E) log V)', space: 'O(V)',
+      text: 'Dijkstra finds the shortest path when every edge weight is positive. A Min Heap (priority queue) always gives the unvisited vertex with the smallest known distance. Relaxing an edge means: if dist[u] + w < dist[v], update dist[v] and prev[v]. When the destination is extracted, its distance is final and the path is rebuilt from prev[].',
+      code: ['dijkstra(start, end):', '  dist[*] = ∞; dist[start] = 0; heap.push(start, 0)', '  while heap not empty:', '    (u, d) = heap.popMin(); if u visited: continue', '    mark u visited; if u == end: stop', '    for each usable edge (u, v, w):', '      if d + w < dist[v]:  // relax', '        dist[v] = d + w; prev[v] = u; heap.push(v, dist[v])', '  path = follow prev[] from end back to start'],
+      line: { start: 1, visit: 4, relax: 7, 'no-improve': 6, done: 8 } },
+  };
+
+  async function loadGraph() {
+    graph = await FF.api('/api/graph');
+    const opts = graph.vertices.map((v) => `<option value="${esc(v.id)}">${esc(v.id)} · ${esc(v.name)}</option>`).join('');
+    const s = $('start').value || 'A', e = $('end').value || 'H';
+    $('start').innerHTML = opts; $('end').innerHTML = opts;
+    $('start').value = graph.vertices.some((v) => v.id === s) ? s : graph.vertices[0].id;
+    $('end').value = graph.vertices.some((v) => v.id === e) ? e : graph.vertices[graph.vertices.length - 1].id;
+    const adj = await FF.api('/api/graph/adjacency');
+    $('adj').innerHTML = `<div class="row2"><div><p class="muted" style="margin-top:0">Each vertex maps to an array of <span class="kbd">{ to, weight, status, accessLevel }</span>. An undirected edge is stored in both lists.</p>
+      <pre class="code">${esc(adj.text)}</pre></div><div><pre class="code">${esc(adj.summary)}</pre>
+      <p><b>checkConnectivity():</b> ${adj.connectivity.connected ? 'connected' : adj.connectivity.componentCount + ' components'} · <b>validateGraph():</b> ${adj.validation.valid ? 'valid' : esc(adj.validation.errors.join('; '))}</p></div></div>`;
+  }
+
+  // ── SVG drawing (positions come from the same vertex coordinates as the funfair map) ──
+  function layout() {
+    const vs = graph.vertices, pad = 70;
+    const minX = Math.min(...vs.map((v) => v.x)), maxX = Math.max(...vs.map((v) => v.x));
+    const minY = Math.min(...vs.map((v) => v.y)), maxY = Math.max(...vs.map((v) => v.y));
+    const W = 900, H = Math.max(420, Math.round(W * (maxY - minY + 1) / (maxX - minX + 1)));
+    const sx = (x) => pad + (x - minX) / Math.max(1, maxX - minX) * (W - 2 * pad);
+    const sy = (y) => pad + (y - minY) / Math.max(1, maxY - minY) * (H - 2 * pad);
+    return { W, H, pos: new Map(vs.map((v) => [v.id, { x: sx(v.x), y: sy(v.y) }])) };
+  }
+
+  function draw(st) {
+    const { W, H, pos } = layout();
+    const asVisitor = $('as').value === 'visitor';
+    const usableV = (v) => !asVisitor || v.accessLevel === 'public';
+    const visited = new Set(st ? st.visited : []);
+    const frontier = new Set(st ? (st.queue || st.stack || (st.pq || []).map((p) => p.value)) : []);
+    const pathSet = new Set(result && result.path && st && st.type === 'done' ? result.path : []);
+    const pathEdges = new Set();
+    if (pathSet.size) for (let i = 0; i < result.path.length - 1; i++) pathEdges.add([result.path[i], result.path[i + 1]].sort().join('|'));
+    const parentMap = st ? (result.prev && algo === 'dijkstra' ? st.prev : null) : null;
+    const treeEdges = new Set();
+    if (st && algo !== 'dijkstra') { // BFS/DFS tree edges discovered so far
+      const steps = result.steps.slice(0, step + 1);
+      for (const s of steps) if ((s.type === 'enqueue' || s.type === 'explore') && s.neighbour) treeEdges.add([s.current, s.neighbour].sort().join('|'));
+    } else if (parentMap) for (const [v, p] of Object.entries(parentMap)) if (p) treeEdges.add([v, p].sort().join('|'));
+    const active = st && st.current && st.neighbour ? [st.current, st.neighbour].sort().join('|') : null;
+    const dist = st && st.dist ? st.dist : null;
+    let svg = '';
+    for (const e of graph.edges) {
+      const a = pos.get(e.source), b = pos.get(e.destination); if (!a || !b) continue;
+      const k = [e.source, e.destination].sort().join('|');
+      const cls = ['edge', e.accessLevel === 'staff' ? 'staff' : '', e.status === 'closed' ? 'closed' : '', pathEdges.has(k) ? 'path' : k === active ? 'active' : treeEdges.has(k) ? 'tree' : ''].join(' ');
+      svg += `<line class="${cls}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+      svg += `<text class="wt" x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 6}" text-anchor="middle">${e.weight}</text>`;
+    }
+    for (const v of graph.vertices) {
+      const p = pos.get(v.id);
+      const cls = ['vx', !usableV(v) ? 'unusable' : '', pathSet.has(v.id) ? 'path' : '', st && st.current === v.id ? 'current' : visited.has(v.id) ? 'visited' : frontier.has(v.id) ? 'frontier' : '', st && st.neighbour === v.id ? 'neighbour' : ''].join(' ');
+      const d = dist && dist[v.id] !== undefined ? (dist[v.id] === null ? '∞' : dist[v.id]) : null;
+      svg += `<g class="${cls}"><circle cx="${p.x}" cy="${p.y}" r="22"/><text class="id" x="${p.x}" y="${p.y}">${esc(v.id)}</text>
+        <text class="nm" x="${p.x}" y="${p.y + 38}">${esc(v.name)}</text>${d !== null ? `<text class="d" x="${p.x}" y="${p.y - 30}">d=${d}</text>` : ''}</g>`;
+    }
+    $('svg').setAttribute('viewBox', `0 0 ${W} ${H}`);
+    $('svg').innerHTML = svg;
+  }
+
+  // ── side panel: data structure + tables ──
+  function side(st) {
+    const info = INFO[algo];
+    const line = st ? info.line[st.type] : -1;
+    let ds = '';
+    if (!st) ds = '<p class="muted">Press Run to execute the algorithm.</p>';
+    else if (algo === 'bfs') ds = `<h3>Queue (FIFO) <small class="muted">front → back</small></h3><div class="ds">${st.queue.length ? st.queue.map((q, i) => `<span class="cell ${i === 0 ? 'head' : ''}">${esc(q)}</span>`).join('') : '<span class="tag">empty</span>'}</div>`;
+    else if (algo === 'dfs') ds = `<h3>Stack (recursion) <small class="muted">top at the top</small></h3><div class="ds stack">${st.stack.length ? st.stack.map((q, i) => `<span class="cell ${i === st.stack.length - 1 ? 'head' : ''}">${esc(q)}</span>`).join('') : '<span class="tag">empty</span>'}</div>`;
+    else {
+      const prevStep = step > 0 ? result.steps[step - 1] : null;
+      const vs = Object.keys(st.dist);
+      ds = `<h3>Min priority queue <small class="muted">(vertex, distance)</small></h3><div class="ds">${st.pq.length ? st.pq.map((p, i) => `<span class="cell ${i === 0 ? 'head' : ''}">${esc(p.value)}<br><small>${p.priority}</small></span>`).join('') : '<span class="tag">empty</span>'}</div>
+        <h3>Distance and previous-vertex tables</h3><div class="table-wrap"><table class="dist"><thead><tr><th></th>${vs.map((v) => `<th>${esc(v)}</th>`).join('')}</tr></thead><tbody>
+        <tr><th>dist</th>${vs.map((v) => { const d = st.dist[v]; const chg = prevStep && prevStep.dist[v] !== d; return `<td class="${chg ? 'chg' : st.visited.includes(v) ? 'fin' : ''}">${d === null ? '∞' : d}</td>`; }).join('')}</tr>
+        <tr><th>prev</th>${vs.map((v) => `<td>${st.prev[v] ? esc(st.prev[v]) : '–'}</td>`).join('')}</tr></tbody></table></div>`;
+    }
+    const order = st ? (st.order || st.visited) : [];
+    const resultHtml = result && st && st.type === 'done'
+      ? (algo === 'dijkstra' ? (result.found ? `<div class="msg ok">Shortest path: <b>${result.path.join(' → ')}</b> · total <b>${result.distance} m</b></div>` : `<div class="msg error">No route: ${esc(result.reason || 'unreachable')}</div>`)
+        : `<div class="msg ok">Traversal order: <b>${result.order.join(' → ')}</b> (${result.order.length} vertices reached)</div>`) : '';
+    $('side').innerHTML = `${ds}
+      <h3>${algo === 'dijkstra' ? 'Visited (finalised)' : 'Traversal order'}</h3><div class="ds">${order.length ? order.map((o) => `<span class="cell">${esc(o)}</span>`).join('') : '<span class="tag">none yet</span>'}</div>
+      ${resultHtml}
+      <h3>${info.name}</h3><p style="margin:.2rem 0 .6rem;font-size:.92rem">${info.text}</p>
+      <div class="cx"><div><small class="muted">Time complexity</small><b>${info.time}</b></div><div><small class="muted">Space complexity</small><b>${info.space}</b></div></div>
+      <h3>Pseudo-code</h3><pre class="code">${info.code.map((c, i) => `<span class="${i === line ? 'hl' : ''}">${esc(c)}</span>`).join('\n')}</pre>
+      ${result ? `<p class="muted" style="font-size:.85rem">Server execution time: ${result.micros.toFixed(0)} µs · ${result.steps.length} recorded steps.</p>` : ''}`;
+  }
+
+  function show() {
+    const st = step >= 0 && result ? result.steps[step] : null;
+    draw(st); side(st);
+    $('stepno').textContent = `Step ${Math.max(0, step + 1)} / ${result ? result.steps.length : 0}`;
+    $('msg').textContent = st ? st.message : (result ? 'Ready. Press Play or Next step.' : 'Choose an algorithm and press Run.');
+    document.querySelectorAll('#log li').forEach((li, i) => li.classList.toggle('now', i === step));
+    const now = document.querySelector('#log li.now'); if (now) now.scrollIntoView({ block: 'nearest' });
+    $('prev').disabled = !result || step <= 0; $('next').disabled = !result || step >= result.steps.length - 1;
+  }
+
+  async function run() {
+    stop();
+    const q = new URLSearchParams({ algo, start: $('start').value, end: $('end').value, as: $('as').value });
+    try { result = await FF.api('/api/graph/lab?' + q); } catch (e) { FF.toast(e.message, 'error'); return; }
+    if (result.reason === 'RESTRICTED') { FF.toast('That vertex is not available to visitors.', 'error'); }
+    if (!result.steps.length) { // e.g. start == destination for Dijkstra
+      result.steps = [{ type: 'done', current: null, neighbour: null, visited: result.path || [], order: result.order || [], queue: [], stack: [], pq: [], dist: result.dist || {}, prev: result.prev || {},
+        message: result.reason === 'RESTRICTED' ? 'The start or destination is restricted for this role.' : 'Start equals destination: the shortest path has length 0.' }];
+    }
+    $('log').innerHTML = result.steps.map((s, i) => `<li data-i="${i}">${esc(s.message)}</li>`).join('');
+    step = 0; show(); FF.sound.start();
+    play();
+  }
+  function stop() { clearInterval(timer); timer = null; $('play').innerHTML = `${I('play', 16)} Play`; }
+  function play() {
+    if (!result) return;
+    if (timer) { stop(); return; }
+    if (step >= result.steps.length - 1) step = -1;
+    $('play').innerHTML = `${I('pause', 16)} Pause`;
+    const tick = () => { if (step >= result.steps.length - 1) { stop(); FF.sound.arrive(); return; } step++; show(); FF.sound.step(); };
+    timer = setInterval(tick, 1600 / Number($('spd').value));
+  }
+  $('spd').addEventListener('input', () => { if (timer) { stop(); play(); } });
+  $('play').onclick = play; $('run').onclick = run;
+  $('next').onclick = () => { stop(); if (result && step < result.steps.length - 1) { step++; show(); } };
+  $('prev').onclick = () => { stop(); if (result && step > 0) { step--; show(); } };
+  $('reset').onclick = () => { stop(); step = result ? 0 : -1; show(); };
+  $('log').onclick = (e) => { const li = e.target.closest('li[data-i]'); if (!li) return; stop(); step = Number(li.dataset.i); show(); };
+  $('algo').onclick = (e) => {
+    const b = e.target.closest('.chip'); if (!b) return; algo = b.dataset.a;
+    $('algo').querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    $('endWrap').style.display = algo === 'dijkstra' ? '' : 'none';
+    stop(); result = null; step = -1; $('log').innerHTML = ''; show();
+  };
+  ['start', 'end', 'as'].forEach((id) => $(id).addEventListener('change', () => { stop(); result = null; step = -1; $('log').innerHTML = ''; show(); }));
+  $('play').innerHTML = `${I('play', 16)} Play`;
+  $('endWrap').style.display = 'none';
+  try { await loadGraph(); show(); } catch (e) { $('msg').textContent = e.message; }
+})();
+</script>
+</body>
+</html>

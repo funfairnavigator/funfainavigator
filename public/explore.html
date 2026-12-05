@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Explore the Funfair · FunFair Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/map.css">
+</head>
+<body class="map-page">
+<div id="app">
+  <div id="game" aria-label="Interactive funfair map. Use the panels to navigate; plus and minus keys zoom, arrow keys pan."></div>
+
+  <!-- Top bar: search, categories, user -->
+  <header class="mapbar">
+    <a class="logo-chip" href="index.html" title="Back to the welcome page">FunFair <span>Navigator</span></a>
+    <div class="searchbox">
+      <span class="s-ico" id="sIco"></span>
+      <input id="search" type="search" placeholder="Search rides, food, shops…" autocomplete="off" aria-label="Search locations" aria-controls="results">
+      <div id="results" class="results hidden" role="listbox"></div>
+    </div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Filter by category"></div>
+    <div class="bar-right" id="barRight"></div>
+  </header>
+
+  <!-- Navigation panel -->
+  <aside class="panel nav-panel" id="navPanel" aria-labelledby="navTitle">
+    <div class="panel-head"><h2 id="navTitle">Navigate</h2><button class="icon-btn small-ib" id="collapseNav" aria-label="Collapse panel" aria-expanded="true"></button></div>
+    <div class="panel-body" id="navBody">
+      <div class="you-are"><span class="dot"></span><div><small>You are at</small><b id="hereName">…</b></div></div>
+      <div class="field"><label for="from">Current location</label><select id="from"></select></div>
+      <div class="field"><label for="to">Destination</label><select id="to"></select></div>
+      <div class="nav-actions">
+        <button class="btn pink" id="startBtn"></button>
+      </div>
+      <div id="routeBox" class="route-box hidden" aria-live="polite"></div>
+      <div id="liveBox" class="live hidden">
+        <div class="progress"><div class="bar" id="progBar"></div></div>
+        <div class="live-stats">
+          <div><small>Remaining</small><b id="remain">0 m</b></div>
+          <div><small>Next stop</small><b id="nextStop">–</b></div>
+          <div><small>Status</small><b id="navStatus">Ready</b></div>
+        </div>
+        <div class="ctl-row">
+          <button class="btn small" id="pauseBtn"></button>
+          <button class="btn ghost small" id="cancelBtn"></button>
+          <button class="btn ghost small" id="skipBtn"></button>
+        </div>
+        <div class="ctl-row">
+          <button class="btn ghost small" id="recalcBtn"></button>
+          <button class="btn ghost small" id="restartBtn"></button>
+          <label class="speed"><span>Speed</span>
+            <select id="speed" aria-label="Animation speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+        </div>
+        <button class="btn blue small hidden" id="demoClose" title="Admin demo: closes the next path on this route so you can watch Dijkstra re-route live"></button>
+      </div>
+      <div id="closureBox" class="closure hidden" role="alert"></div>
+    </div>
+  </aside>
+
+  <!-- Attraction information card -->
+  <aside class="panel info-card hidden" id="infoCard" aria-live="polite"></aside>
+
+  <!-- Map controls -->
+  <div class="mapctl" role="toolbar" aria-label="Map controls">
+    <button class="icon-btn tooltip" data-tip="Zoom in (+)" id="zIn" aria-label="Zoom in"></button>
+    <div class="zpct" id="zPct" aria-live="polite">100%</div>
+    <button class="icon-btn tooltip" data-tip="Zoom out (−)" id="zOut" aria-label="Zoom out"></button>
+    <button class="icon-btn tooltip" data-tip="Show whole funfair" id="zReset" aria-label="Reset camera"></button>
+    <button class="icon-btn tooltip" data-tip="Camera follows me" id="follow" aria-pressed="true" aria-label="Camera follow"></button>
+    <button class="icon-btn tooltip" data-tip="Find me" id="findMe" aria-label="Centre on my character"></button>
+    <button class="icon-btn tooltip" data-tip="Mini map" id="miniBtn" aria-pressed="true" aria-label="Toggle mini map"></button>
+    <button class="icon-btn tooltip" data-tip="Full screen" id="fullBtn" aria-label="Full screen"></button>
+    <button class="icon-btn tooltip" data-tip="Night mode" id="nightBtn" aria-label="Switch to night mode"></button>
+    <button class="icon-btn tooltip" data-tip="Background music" id="musicBtn" data-sound-toggle aria-pressed="true" aria-label="Background music"></button>
+    <button class="icon-btn tooltip" data-tip="All sounds" id="muteBtn" data-sound-toggle aria-pressed="false" aria-label="Mute sounds"></button>
+  </div>
+  <div class="mini-label" id="miniLabel">Mini map · click to jump</div>
+
+  <!-- Loading screen -->
+  <div id="loading" class="loading">
+    <div class="ld-card">
+      <svg viewBox="0 0 120 120" class="ld-wheel" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#6f4fb8" stroke-width="6"/><circle cx="60" cy="60" r="8" fill="#f08cb0"/>
+        <g stroke="#8b6fd1" stroke-width="3"><path d="M60 14v92M14 60h92M27.5 27.5l65 65M92.5 27.5l-65 65"/></g>
+        <g fill="#ffd66b"><circle cx="60" cy="14" r="6"/><circle cx="106" cy="60" r="6"/><circle cx="60" cy="106" r="6"/><circle cx="14" cy="60" r="6"/></g></svg>
+      <h2>Building the funfair…</h2><p id="ldMsg">Loading the graph from the database</p>
+    </div>
+  </div>
+
+  <!-- Avatar picker -->
+  <div id="avatarPicker" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="avTitle">
+    <div class="av-card">
+      <h2 id="avTitle">Choose your character</h2>
+      <p class="muted">Your character walks the shortest route on the map. Hover a card to see them walk.</p>
+      <div class="av-grid" id="avGrid"></div>
+      <div class="av-foot">
+        <div class="field" style="margin:0;flex:1"><label for="avName">Your character's name</label><input id="avName" maxlength="16" placeholder="Type a name, e.g. your own" required>
+          <div id="avErr" class="msg error hidden" role="alert" style="margin:.4rem 0 0"></div></div>
+        <button class="btn pink" id="avOk">Enter the funfair</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/map/art.js"></script>
+<script src="js/map/navigator.js"></script>
+<script src="/vendor/phaser/phaser.min.js"></script>
+<script>window.Phaser || document.write('<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"><\/script>');</script>
+<script src="js/map/scene.js"></script>
+<script src="js/explore.js"></script>
+</body>
+</html>

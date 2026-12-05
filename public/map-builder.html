@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Map Builder · FunFair Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/map.css">
+<style>
+  body.map-page { display: flex; flex-direction: column; }
+  .staffbar { position: relative; }
+  #app { position: relative; inset: auto; flex: 1; }
+  .side { position: absolute; left: 12px; top: 12px; bottom: 12px; width: 370px; z-index: 9; display: flex; flex-direction: column; }
+  .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; padding: .8rem 1rem .4rem; }
+  .tool { border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: .55rem .3rem; font: 800 .82rem var(--font-body); cursor: pointer; display: grid; justify-items: center; gap: .2rem; color: var(--purple-dark); }
+  .tool[aria-pressed="true"] { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .tool[data-tool="remove"][aria-pressed="true"] { background: #b4233f; border-color: #b4233f; }
+  .rowdel { padding: .2rem .45rem; box-shadow: none; }
+  .hint { margin: .2rem 1rem .4rem; font-size: .85rem; background: var(--cream); border-radius: 12px; padding: .5rem .7rem; color: #5b4f7c; font-weight: 700; }
+  .tabs { display: flex; gap: .3rem; padding: 0 1rem; border-bottom: 2px solid var(--line); }
+  .tab { border: 0; background: none; font: 800 .9rem var(--font-body); padding: .5rem .6rem; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; }
+  .tab[aria-selected="true"] { color: var(--purple-dark); border-color: var(--purple); }
+  .tabbody { flex: 1; overflow: auto; padding: .8rem 1rem 1rem; }
+  .tabbody table td, .tabbody table th { font-size: .84rem; padding: .4rem .3rem; }
+  .oplog { position: absolute; right: 12px; bottom: 16px; width: 330px; max-height: 210px; overflow: auto; z-index: 9; font: 600 .8rem ui-monospace, Consolas, monospace; padding: .7rem .9rem; }
+  .oplog div { padding: .15rem 0; border-bottom: 1px dashed var(--line); } .oplog b { color: var(--purple); }
+  .bctl { position: absolute; right: 12px; top: 12px; z-index: 9; display: flex; gap: .4rem; background: rgba(255,255,255,.85); padding: .4rem; border-radius: 16px; box-shadow: var(--shadow); align-items: center; }
+  .form-actions { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .4rem; } .form-actions .btn { flex: 1; justify-content: center; }
+  @media (max-width: 760px) { .side { width: auto; right: 12px; top: auto; height: 55%; } .oplog { display: none; } }
+</style>
+</head>
+<body class="map-page">
+<div id="app">
+  <div id="game"></div>
+  <aside class="panel side" aria-label="Map builder tools">
+    <div class="tools" role="toolbar" aria-label="Builder tool">
+      <button class="tool" data-tool="select" aria-pressed="true"></button>
+      <button class="tool" data-tool="add" aria-pressed="false"></button>
+      <button class="tool" data-tool="connect" aria-pressed="false"></button>
+      <button class="tool" data-tool="remove" aria-pressed="false"></button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="selected" aria-selected="true">Selected</button>
+      <button class="tab" role="tab" data-tab="locations" aria-selected="false">Locations</button>
+      <button class="tab" role="tab" data-tab="paths" aria-selected="false">Paths</button>
+      <button class="tab" role="tab" data-tab="adj" aria-selected="false">Adjacency list</button>
+    </div>
+    <div class="tabbody" id="tabbody" role="tabpanel"></div>
+  </aside>
+  <div class="bctl" role="toolbar" aria-label="Camera">
+    <button class="icon-btn" id="zIn" aria-label="Zoom in"></button><span class="zpct" id="zPct">100%</span>
+    <button class="icon-btn" id="zOut" aria-label="Zoom out"></button><button class="icon-btn" id="zReset" aria-label="Show whole map"></button>
+    <button class="icon-btn" id="nightBtn" aria-label="Day or night mode"></button><button class="icon-btn" id="musicBtn" data-sound-toggle aria-label="Background music"></button>
+  </div>
+  <div class="panel oplog" id="oplog" aria-live="polite"><div><b>Graph operations</b> run by this page appear here.</div></div>
+  <div id="loading" class="loading"><div class="ld-card"><div class="spinner"></div><h2>Opening the map builder…</h2><p id="ldMsg"></p></div></div>
+</div>
+<script src="js/common.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/map/art.js"></script>
+<script src="js/map/navigator.js"></script>
+<script src="/vendor/phaser/phaser.min.js"></script>
+<script>window.Phaser || document.write('<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"><\/script>');</script>
+<script src="js/map/scene.js"></script>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id), esc = FF.esc, I = FFIcons.ui;
+  const me = await FF.staffNav('map-builder.html'); if (!me) return;
+  const CATS = ['Attraction', 'Food', 'Shop', 'Facility', 'Storage', 'Safety', 'Entrance', 'Exit'];
+  let graph = null, scene = null, tab = 'selected', selected = null; // selected = { type: 'vertex'|'edge', id }
+  const HINTS = {
+    select: 'Drag a building to move it (coordinates are saved). Click a building or a path to edit it.',
+    add: 'Click an empty spot on the grass to add a new location there (addVertex).',
+    connect: 'Click one building, then another, to create a walking path between them (addEdge).',
+    remove: 'Click a building to delete it with all its paths (removeVertex), or click a path to delete only that path (removeEdge).',
+  };
+  const TOOL = { select: ['target', 'Select / move'], add: ['plus', 'Add location'], connect: ['route', 'Connect paths'], remove: ['trash', 'Remove'] };
+  document.querySelectorAll('.tool').forEach((b) => { const [ic, label] = TOOL[b.dataset.tool]; b.innerHTML = `${I(ic)}${label}`; });
+  const paintSoundIcons = () => {
+    $('nightBtn').innerHTML = I(FF.settings.theme === 'night' ? 'sun' : 'moon');
+    $('musicBtn').innerHTML = I(FF.settings.music && !FF.settings.muted && FF.music.isOn() ? 'music' : 'musicOff');
+  };
+  paintSoundIcons();
+  $('nightBtn').onclick = () => { FF.settings.theme = FF.settings.theme === 'night' ? 'day' : 'night'; FF.saveSettings(); scene && scene.setNight(FF.settings.theme === 'night'); paintSoundIcons(); };
+  $('musicBtn').onclick = () => { if (FF.settings.muted) { FF.settings.muted = false; FF.saveSettings(); } FF.music.setEnabled(!(FF.settings.music && FF.music.isOn())); paintSoundIcons(); };
+  FF.music.startOnFirstInteraction();
+  window.addEventListener('pointerdown', () => setTimeout(paintSoundIcons, 150), { once: true });
+  $('zIn').innerHTML = I('zoomIn'); $('zOut').innerHTML = I('zoomOut'); $('zReset').innerHTML = I('reset');
+  $('hint').textContent = HINTS.select;
+
+  function log(html) { $('oplog').insertAdjacentHTML('afterbegin', `<div>${html}</div>`); }
+  const vById = () => new Map(graph.vertices.map((v) => [v.id, v]));
+
+  async function reload(keepView = true) {
+    graph = await FF.api('/api/graph');
+    if (scene) scene.setGraph(graph);
+    renderTab();
+    if (selected && selected.type === 'vertex' && !vById().has(selected.id)) selected = null;
+    if (selected && selected.type === 'edge' && !graph.edges.some((e) => e.pathId === selected.id)) selected = null;
+  }
+
+  // ───── tools & tabs ─────
+  document.querySelector('.tools').addEventListener('click', (e) => {
+    const b = e.target.closest('.tool'); if (!b) return;
+    document.querySelectorAll('.tool').forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
+    scene && scene.setTool(b.dataset.tool);
+    $('hint').textContent = HINTS[b.dataset.tool];
+    FF.sound.select();
+  });
+  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (!b) return; setTab(b.dataset.tab); });
+  function setTab(t) { tab = t; document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.tab === t))); renderTab(); }
+
+  const catOpts = (sel) => CATS.map((c) => `<option ${c === sel ? 'selected' : ''}>${c}</option>`).join('');
+  function renderTab() {
+    const body = $('tabbody');
+    if (tab === 'selected') {
+      if (!selected) { body.innerHTML = '<p class="empty">Nothing selected. Click a building or a path on the map, or use the Locations and Paths tabs.</p>'; return; }
+      if (selected.type === 'vertex') {
+        const v = vById().get(selected.id); if (!v) { body.innerHTML = ''; return; }
+        const edges = graph.edges.filter((e) => e.source === v.id || e.destination === v.id);
+        body.innerHTML = `<h3 style="margin:.2rem 0 .6rem">Vertex ${esc(v.id)}</h3>
+          <div class="field"><label for="vName">Name</label><input id="vName" value="${esc(v.name)}" maxlength="40"></div>
+          <div class="row2"><div class="field"><label for="vCat">Category</label><select id="vCat">${catOpts(v.category)}</select></div>
+          <div class="field"><label for="vStatus">Status</label><select id="vStatus">${['open', 'closed', 'maintenance'].map((s) => `<option ${s === v.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
+          <div class="field"><label for="vDesc">Description</label><textarea id="vDesc" maxlength="300">${esc(v.description)}</textarea></div>
+          <div class="row2"><div class="field"><label for="vAccess">Access</label><select id="vAccess"><option value="public" ${v.accessLevel === 'public' ? 'selected' : ''}>Public</option><option value="staff" ${v.accessLevel === 'staff' ? 'selected' : ''}>Staff only</option></select></div>
+          <div class="field"><label>Position</label><div class="row2" style="gap:.3rem"><input id="vX" type="number" value="${v.x}" aria-label="x"><input id="vY" type="number" value="${v.y}" aria-label="y"></div></div></div>
+          <div class="mErr msg error hidden" id="vErr"></div>
+          <div class="form-actions"><button class="btn small" id="vSave">${I('check', 16)} Save</button><button class="btn ghost small" id="vDel">${I('trash', 16)} Delete</button></div>
+          <h3 style="margin:1rem 0 .3rem;font-size:1rem">Connected paths (${edges.length})</h3>
+          ${edges.map((e) => `<button class="chip" data-edge="${e.pathId}" style="margin:.15rem">${esc(e.source)}–${esc(e.destination)} · ${e.weight} m${e.status === 'closed' ? ' · closed' : ''}</button>`).join('') || '<p class="muted">No paths yet. Use “Connect paths”.</p>'}`;
+        $('vSave').onclick = async () => {
+          const body2 = { name: $('vName').value, category: $('vCat').value, status: $('vStatus').value, description: $('vDesc').value, accessLevel: $('vAccess').value, x: Number($('vX').value), y: Number($('vY').value) };
+          try { await FF.api(`/api/locations/${encodeURIComponent(v.id)}`, { method: 'PATCH', body: body2 }); log(`updateVertex(<b>'${esc(v.id)}'</b>)`); FF.toast('Location saved', 'ok'); reload(); }
+          catch (err) { $('vErr').textContent = err.message; $('vErr').classList.remove('hidden'); FF.sound.error(); }
+        };
+        $('vDel').onclick = () => confirmDelete(v);
+        body.querySelectorAll('[data-edge]').forEach((b) => b.onclick = () => selectEdge(Number(b.dataset.edge)));
+      } else {
+        const e = graph.edges.find((x) => x.pathId === selected.id); if (!e) { body.innerHTML = ''; return; }
+        const m = vById();
+        body.innerHTML = `<h3 style="margin:.2rem 0 .6rem">Edge ${esc(e.source)} – ${esc(e.destination)}</h3>
+          <p class="muted" style="margin-top:0">${esc(m.get(e.source).name)} ↔ ${esc(m.get(e.destination).name)} (undirected: stored in both adjacency lists)</p>
+          <div class="field"><label for="eW">Walking distance (metres)</label><input id="eW" type="number" min="1" step="1" value="${e.weight}"></div>
+          <div class="row2"><div class="field"><label for="eStatus">Status</label><select id="eStatus"><option value="open" ${e.status === 'open' ? 'selected' : ''}>Open</option><option value="closed" ${e.status === 'closed' ? 'selected' : ''}>Closed for maintenance</option></select></div>
+          <div class="field"><label for="eAccess">Access</label><select id="eAccess"><option value="public" ${e.accessLevel === 'public' ? 'selected' : ''}>Public</option><option value="staff" ${e.accessLevel === 'staff' ? 'selected' : ''}>Staff only</option></select></div></div>
+          <div class="mErr msg error hidden" id="eErr"></div>
+          <div class="form-actions"><button class="btn small" id="eSave">${I('check', 16)} Save</button>
+          <button class="btn ${e.status === 'open' ? 'pink' : 'mint'} small" id="eToggle">${e.status === 'open' ? 'Close path' : 'Reopen path'}</button>
+          <button class="btn ghost small" id="eDel">${I('trash', 16)} Remove</button></div>`;
+        const saveEdge = async (patch, op) => {
+          try { await FF.api(`/api/paths/${e.pathId}`, { method: 'PATCH', body: patch }); log(op); FF.sound.stock(); reload(); }
+          catch (err) { $('eErr').textContent = err.message; $('eErr').classList.remove('hidden'); FF.sound.error(); }
+        };
+        $('eSave').onclick = () => saveEdge({ distance: Number($('eW').value), status: $('eStatus').value, accessLevel: $('eAccess').value }, `updateEdge(<b>'${esc(e.source)}','${esc(e.destination)}'</b>, ${Number($('eW').value)})`);
+        $('eToggle').onclick = () => saveEdge({ status: e.status === 'open' ? 'closed' : 'open' }, `${e.status === 'open' ? 'disableEdge' : 'enableEdge'}(<b>'${esc(e.source)}','${esc(e.destination)}'</b>)`);
+        $('eDel').onclick = () => confirmDeleteEdge(e);
+      }
+      return;
+    }
+    if (tab === 'locations') {
+      body.innerHTML = `<button class="btn small pink" id="addBtn" style="margin-bottom:.6rem">${I('plus', 16)} Add location</button><table><thead><tr><th>ID</th><th>Name</th><th>Status</th><th></th></tr></thead><tbody>
+        ${graph.vertices.map((v) => `<tr class="clickable" data-v="${esc(v.id)}"><td><b>${esc(v.id)}</b></td><td>${esc(v.name)}${v.accessLevel === 'staff' ? ' <span class="badge staff">staff</span>' : ''}<br><small class="muted">${esc(v.category)}</small></td><td><span class="badge ${esc(v.status)}">${esc(v.status)}</span></td>
+          <td><button class="btn ghost small rowdel" data-delv="${esc(v.id)}" title="Delete ${esc(v.name)} (removeVertex)" aria-label="Delete ${esc(v.name)}">${I('trash', 15)}</button></td></tr>`).join('')}</tbody></table>`;
+      $('addBtn').onclick = () => { const c = scene.cameras.main.worldView; addLocation(Math.round(c.centerX), Math.round(c.centerY + 80)); };
+      body.querySelectorAll('[data-v]').forEach((tr) => tr.onclick = (e) => {
+        const del = e.target.closest('[data-delv]');
+        if (del) { e.stopPropagation(); confirmDelete(vById().get(del.dataset.delv)); return; }
+        selectVertex(tr.dataset.v, true);
+      });
+      return;
+    }
+    if (tab === 'paths') {
+      body.innerHTML = `<p class="muted" style="margin-top:0">${graph.edges.length} undirected edges · ${graph.edges.filter((e) => e.status === 'closed').length} closed</p><table><thead><tr><th>Edge</th><th>Distance</th><th>Status</th><th>Access</th><th></th></tr></thead><tbody>
+        ${graph.edges.map((e) => `<tr class="clickable" data-e="${e.pathId}"><td><b>${esc(e.source)}–${esc(e.destination)}</b></td><td>${e.weight} m</td><td><span class="badge ${e.status}">${e.status}</span></td><td><span class="badge ${e.accessLevel}">${e.accessLevel}</span></td>
+          <td><button class="btn ghost small rowdel" data-dele="${e.pathId}" title="Delete path (removeEdge)" aria-label="Delete path ${esc(e.source)} to ${esc(e.destination)}">${I('trash', 15)}</button></td></tr>`).join('')}</tbody></table>`;
+      body.querySelectorAll('[data-e]').forEach((tr) => tr.onclick = (e) => {
+        const del = e.target.closest('[data-dele]');
+        if (del) { e.stopPropagation(); confirmDeleteEdge(graph.edges.find((x) => x.pathId === Number(del.dataset.dele))); return; }
+        selectEdge(Number(tr.dataset.e));
+      });
+      return;
+    }
+    if (tab === 'adj') {
+      body.innerHTML = '<div class="spinner"></div>';
+      FF.api('/api/graph/adjacency').then((a) => {
+        body.innerHTML = `<p class="muted" style="margin-top:0">Built in JavaScript from the database rows: <span class="kbd">Map&lt;id, Array&lt;{to, weight}&gt;&gt;</span></p>
+          <pre style="background:var(--cream);border-radius:12px;padding:.8rem;font-size:.82rem;white-space:pre-wrap">${esc(a.text)}</pre>
+          <p><b>Connected:</b> ${a.connectivity.connected ? 'yes' : `no (${a.connectivity.componentCount} components)`} · <b>validateGraph():</b> ${a.validation.valid ? 'valid' : esc(a.validation.errors.join('; '))}</p>`;
+      }).catch((err) => { body.innerHTML = `<div class="msg error">${esc(err.message)}</div>`; });
+    }
+  }
+
+  function selectVertex(id, focus) { selected = { type: 'vertex', id }; scene.select(id); if (focus) scene.focusOn(id); setTab('selected'); }
+  function selectEdge(pathId) { const e = graph.edges.find((x) => x.pathId === pathId); if (!e) return; selected = { type: 'edge', id: pathId }; scene.selectEdge(e); setTab('selected'); }
+
+  function nextId() {
+    const used = new Set(graph.vertices.map((v) => v.id));
+    for (let c = 65; c <= 90; c++) if (!used.has(String.fromCharCode(c))) return String.fromCharCode(c);
+    for (let n = 1; ; n++) if (!used.has('L' + n)) return 'L' + n;
+  }
+
+  function addLocation(x, y) {
+    const m = FF.openModal(`<h2>${I('plus', 22)} New location</h2><p class="muted">Runs <span class="kbd">addVertex()</span> and saves it to SQLite at (${x}, ${y}).</p>
+      <div class="row2"><div class="field"><label for="nId">Vertex ID</label><input id="nId" value="${nextId()}" maxlength="10"></div>
+      <div class="field"><label for="nCat">Category</label><select id="nCat">${catOpts('Attraction')}</select></div></div>
+      <div class="field"><label for="nName">Name</label><input id="nName" placeholder="e.g. Haunted House" maxlength="40"></div>
+      <div class="field"><label for="nDesc">Description</label><textarea id="nDesc" maxlength="300"></textarea></div>
+      <div class="row2"><div class="field"><label for="nAccess">Access</label><select id="nAccess"><option value="public">Public</option><option value="staff">Staff only</option></select></div>
+      <div class="field"><label for="nConn">Connect to (optional)</label><select id="nConn"><option value="">— none —</option>${graph.vertices.map((v) => `<option value="${esc(v.id)}">${esc(v.id)} · ${esc(v.name)}</option>`).join('')}</select></div></div>
+      <div class="field"><label for="nDist">Path distance (metres)</label><input id="nDist" type="number" min="1" value="20"></div>
+      <div class="mErr msg error hidden"></div><p><button class="btn pink" id="ok">Add location</button> <button class="btn ghost" data-close>Cancel</button></p>`);
+    m.el.querySelector('#nName').focus();
+    m.el.querySelector('#ok').onclick = async () => {
+      try {
+        const v = await FF.api('/api/locations', { method: 'POST', body: { id: FF.val(m.el, '#nId'), name: FF.val(m.el, '#nName'), category: FF.val(m.el, '#nCat'), description: FF.val(m.el, '#nDesc'), accessLevel: FF.val(m.el, '#nAccess'), x, y } });
+        log(`addVertex(<b>'${esc(v.id)}'</b>, '${esc(v.name)}')`);
+        const conn = FF.val(m.el, '#nConn');
+        if (conn) {
+          try { await FF.api('/api/paths', { method: 'POST', body: { source: conn, destination: v.id, distance: Number(FF.val(m.el, '#nDist')) } }); log(`addEdge(<b>'${esc(conn)}','${esc(v.id)}'</b>, ${Number(FF.val(m.el, '#nDist'))})`); }
+          catch (err) { FF.toast(`Location added, but the path failed: ${err.message}`, 'error'); }
+        }
+        m.close(); FF.sound.success(); FF.toast(`${v.name} added to the graph`, 'ok');
+        await reload(); selectVertex(v.id);
+      } catch (err) { FF.modalError(m, err.message); }
+    };
+  }
+
+  function connect(a, b) {
+    const va = vById().get(a), vb = vById().get(b);
+    const suggested = Math.max(5, Math.round(Math.hypot(va.x - vb.x, va.y - vb.y) / 10));
+    const m = FF.openModal(`<h2>${I('route', 22)} Connect ${esc(a)} and ${esc(b)}</h2><p>${esc(va.name)} ↔ ${esc(vb.name)}. Runs <span class="kbd">addEdge()</span> (undirected, so both adjacency lists get it).</p>
+      <div class="row2"><div class="field"><label for="cD">Distance (metres)</label><input id="cD" type="number" min="1" value="${suggested}"></div>
+      <div class="field"><label for="cA">Access</label><select id="cA"><option value="public">Public</option><option value="staff">Staff only</option></select></div></div>
+      <div class="mErr msg error hidden"></div><p><button class="btn pink" id="ok">Create path</button> <button class="btn ghost" data-close>Cancel</button></p>`);
+    m.el.querySelector('#ok').onclick = async () => {
+      try {
+        const e = await FF.api('/api/paths', { method: 'POST', body: { source: a, destination: b, distance: Number(FF.val(m.el, '#cD')), accessLevel: FF.val(m.el, '#cA') } });
+        m.close(); FF.sound.success(); log(`addEdge(<b>'${esc(a)}','${esc(b)}'</b>, ${e.weight})`); await reload(); selectEdge(e.pathId);
+      } catch (err) { FF.modalError(m, err.message); }
+    };
+  }
+
+  function confirmDeleteEdge(e) {
+    if (!e) return;
+    const md = FF.openModal(`<h2>Remove path ${esc(e.source)}–${esc(e.destination)}?</h2><p><span class="kbd">removeEdge()</span> deletes it from both adjacency lists and the database. Routes will be recalculated.</p><div class="mErr msg error hidden"></div><p><button class="btn pink" id="yes">${I('trash', 16)} Remove path</button> <button class="btn ghost" data-close>Cancel</button></p>`);
+    md.el.querySelector('#yes').onclick = async () => {
+      try { await FF.api(`/api/paths/${e.pathId}`, { method: 'DELETE' }); md.close(); FF.sound.remove(); log(`removeEdge(<b>'${esc(e.source)}','${esc(e.destination)}'</b>)`); FF.toast(`Path ${e.source}–${e.destination} removed`, 'ok'); selected = null; scene.clearSelection(); reload(); }
+      catch (err) { FF.modalError(md, err.message); }
+    };
+  }
+
+  function confirmDelete(v) {
+    if (!v) return;
+    const m = FF.openModal(`<h2>Delete ${esc(v.name)} (${esc(v.id)})?</h2><p><span class="kbd">removeVertex()</span> also removes every connected path (${graph.edges.filter((e) => e.source === v.id || e.destination === v.id).length} here).</p>
+      <div class="mErr msg error hidden"></div><p><button class="btn pink" id="yes">${I('trash', 16)} Delete location</button> <button class="btn ghost" data-close>Cancel</button></p>`);
+    m.el.querySelector('#yes').onclick = async () => {
+      try { const r = await FF.api(`/api/locations/${encodeURIComponent(v.id)}`, { method: 'DELETE' }); m.close(); FF.sound.remove(); FF.toast(`${v.name} removed from the graph`, 'ok');
+        log(`removeVertex(<b>'${esc(v.id)}'</b>) → ${r.removedEdges.length} edge(s) removed`); selected = null; scene.clearSelection(); reload(); }
+      catch (err) { FF.modalError(m, err.message); }
+    };
+  }
+
+  // ───── start ─────
+  try {
+    graph = await FF.api('/api/graph');
+    scene = await window.createFunfairMap('game', {
+      mode: 'builder', role: 'admin', npcs: false, minimapTop: 76,
+      callbacks: {
+        onSelect: (id) => selectVertex(id),
+        onEdgeClick: (e) => selectEdge(e.pathId),
+        onDeselect: () => { selected = null; if (tab === 'selected') renderTab(); },
+        onPlace: (x, y) => addLocation(x, y),
+        onConnectStart: (id) => FF.toast(`Now click the building to connect with ${id}.`),
+        onConnect: (a, b) => connect(a, b),
+        onRemove: (t) => { if (t.type === 'vertex') confirmDelete(vById().get(t.id)); else confirmDeleteEdge(t.edge); },
+        onMove: async (id, x, y, undo) => {
+          try { await FF.api(`/api/locations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { x, y } }); log(`updateVertex(<b>'${esc(id)}'</b>, x=${x}, y=${y})`); FF.sound.select(); await reload(); if (selected && selected.id === id) renderTab(); }
+          catch (err) { FF.toast(err.message, 'error'); undo(); }
+        },
+        onZoom: (z) => { $('zPct').textContent = Math.round(z * 100) + '%'; },
+      },
+    });
+    scene.setGraph(graph);
+    scene.setNight(FF.settings.theme === 'night', false);
+    scene.resetCamera();
+    // Delete key removes the selected location or path
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Delete' || document.querySelector('.modal-back') || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+      if (selected && selected.type === 'vertex') confirmDelete(vById().get(selected.id));
+      else if (selected && selected.type === 'edge') confirmDeleteEdge(graph.edges.find((x) => x.pathId === selected.id));
+    });
+    $('zIn').onclick = () => scene.zoomBy(1.25); $('zOut').onclick = () => scene.zoomBy(0.8); $('zReset').onclick = () => scene.resetCamera();
+    renderTab();
+    $('loading').classList.add('fade');
+  } catch (err) { $('ldMsg').textContent = err.message; }
+})();
+</script>
+</body>
+</html>

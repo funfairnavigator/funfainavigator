@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · FunFair Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { background: #f6f0ff; min-height: 100vh; }
+  .top { background: var(--purple); color: #fff; padding: 1rem 1.4rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .8rem; }
+  .top h1 { margin: 0; font-size: 1.5rem; } .top small { opacity: .85; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 1.2rem; display: grid; gap: 1.2rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; }
+  .stat { border-radius: var(--radius); padding: 1.1rem; color: var(--ink); box-shadow: var(--shadow); }
+  .stat b { display: block; font: 700 2.2rem var(--font-display); }
+  .s1 { background: var(--mint); } .s2 { background: var(--blue); } .s3 { background: var(--pink-soft); } .s4 { background: #e4d9fa; }
+  .s5 { background: var(--warn-bg); } .s6 { background: var(--bad-bg); } .s7 { background: #fff1c9; } .s8 { background: #d9f4e6; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; } @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
+  .bar-row { display: grid; grid-template-columns: 150px 1fr 60px; gap: .6rem; align-items: center; margin-bottom: .5rem; font-size: .92rem; }
+  .bar-track { background: var(--cream); border-radius: 999px; height: 16px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--purple), var(--pink)); border-radius: 999px; transition: width .8s ease; width: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: .7rem; }
+  .row-actions { display: flex; gap: .4rem; }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <div class="page-head"><div><h1 style="color:var(--purple-dark);margin:0">Dashboard</h1><p class="muted" style="margin:.2rem 0 0" id="who">Loading…</p></div>
+    <div class="actions" id="quick"></div></div>
+  <section class="cards" id="cards" aria-label="Key numbers"></section>
+
+  <div class="two">
+    <section class="card"><h2>Closed paths</h2><div class="table-wrap" id="closed"></div></section>
+    <section class="card"><h2>Connections per location <small class="muted" style="font-size:.8rem">(vertex degree)</small></h2><div id="chart"></div></section>
+  </div>
+  <section class="card"><h2>Location status</h2><div class="table-wrap" id="attractions"></div></section>
+
+  <section class="card" id="adminUsers">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem">
+      <h2 style="margin:0">Administrator accounts</h2><button class="btn small" id="addUser">Add administrator</button></div>
+    <div class="table-wrap" id="users" style="margin-top:.8rem"></div>
+  </section>
+</main>
+
+<script src="js/common.js"></script>
+<script src="js/icons.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id), esc = FF.esc;
+  let me = null;
+
+  function counter(el, to) {
+    if (FF.settings.reducedMotion) { el.textContent = to.toLocaleString(); return; }
+    const start = performance.now(), dur = 700;
+    (function tick(now) {
+      const p = Math.min(1, (now - start) / dur);
+      el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString();
+      if (p < 1) requestAnimationFrame(tick);
+    })(start);
+  }
+
+  async function loadStats() {
+    const d = await FF.api('/api/dashboard/stats'), s = d.stats;
+    const cards = [
+      ['s1', 'Locations (vertices)', s.locations], ['s2', 'Walking paths (edges)', s.paths], ['s8', 'Open paths', s.openPaths], ['s6', 'Closed paths', s.closedPaths],
+      ['s3', 'Attractions open', s.attractionsOpen], ['s4', 'Staff-only places', s.staffOnly], ['s7', 'Total path length (m)', s.totalMetres], ['s5', 'Graph components', s.components]];
+    $('cards').innerHTML = cards.map(([c, label, n]) => `<div class="stat ${c}"><b data-n="${n}">0</b>${label}</div>`).join('');
+    document.querySelectorAll('[data-n]').forEach((el) => counter(el, Number(el.dataset.n)));
+    if (!d.connected) FF.toast('Warning: the graph is disconnected. Some places cannot be reached.', 'error');
+
+    $('closed').innerHTML = d.closedPaths.length ? '<table><thead><tr><th>Path</th><th>Distance</th><th></th></tr></thead><tbody>' +
+      d.closedPaths.map((p) => `<tr><td><b>${esc(p.source_id)} – ${esc(p.destination_id)}</b></td><td>${p.distance} m</td>
+        <td><button class="btn mint small" data-open="${p.path_id}">Reopen</button></td></tr>`).join('') + '</tbody></table>'
+      : '<p class="empty">All walking paths are open.</p>';
+
+    const max = Math.max(1, ...d.degree.map((r) => r.degree));
+    $('chart').innerHTML = d.degree.map((r) => `<div class="bar-row"><span>${esc(r.id)} · ${esc(r.name)}</span>
+      <div class="bar-track"><div class="bar-fill" data-w="${(r.degree / max * 100).toFixed(1)}"></div></div><b>${r.degree}</b></div>`).join('');
+    requestAnimationFrame(() => document.querySelectorAll('.bar-fill').forEach((b) => { b.style.width = b.dataset.w + '%'; }));
+
+    $('attractions').innerHTML = '<table><thead><tr><th>ID</th><th>Location</th><th>Category</th><th>Status</th><th>Access</th></tr></thead><tbody>' + d.attractions.map((a) =>
+      `<tr><td><b>${esc(a.location_id)}</b></td><td>${esc(a.location_name)}</td><td>${esc(a.category)}</td><td><span class="badge ${esc(a.attraction_status)}">${esc(a.attraction_status)}</span></td>
+       <td><span class="badge ${esc(a.access_level)}">${a.access_level === 'staff' ? 'Staff only' : 'Public'}</span></td></tr>`).join('') + '</tbody></table>';
+  }
+  $('closed').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-open]'); if (!b) return;
+    try { await FF.api(`/api/paths/${b.dataset.open}`, { method: 'PATCH', body: { status: 'open' } }); FF.sound.success(); FF.toast('Path reopened', 'ok'); loadStats(); }
+    catch (ex) { FF.toast(ex.message, 'error'); }
+  });
+
+  async function loadUsers() {
+    const users = await FF.api('/api/users');
+    $('users').innerHTML = '<table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>' +
+      users.filter((u) => u.role === 'admin').map((u) => `<tr><td>${esc(u.fullName)}</td><td>${esc(u.username)}</td><td><span class="badge ${esc(u.role)}">${esc(u.role)}</span></td>
+        <td><span class="badge ${esc(u.status)}">${esc(u.status)}</span></td>
+        <td>${u.id === me.id ? '<small>You</small>' : `<button class="btn ghost small" data-toggle="${u.id}" data-status="${u.status === 'active' ? 'disabled' : 'active'}">${u.status === 'active' ? 'Disable' : 'Enable'}</button>`}</td></tr>`).join('') + '</tbody></table>';
+  }
+  $('users').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-toggle]'); if (!b) return;
+    try { await FF.api(`/api/users/${b.dataset.toggle}/status`, { method: 'PATCH', body: { status: b.dataset.status } }); FF.toast('Account updated', 'ok'); loadUsers(); }
+    catch (ex) { FF.toast(ex.message, 'error'); }
+  });
+  $('addUser').addEventListener('click', () => {
+    const m = FF.openModal('<h2>Add administrator</h2><div id="mErr" class="msg error hidden"></div>' +
+      '<div class="field"><label for="nf">Full name</label><input id="nf"></div><div class="field"><label for="nu">Username</label><input id="nu" autocomplete="off"></div>' +
+      '<div class="field"><label for="np">Password (8+ characters)</label><input id="np" type="password" autocomplete="new-password"></div>' +
+      '<p><button class="btn" id="save">Create account</button> <button class="btn ghost" data-close>Cancel</button></p>');
+    m.el.querySelector('#save').addEventListener('click', async () => {
+      try {
+        await FF.api('/api/users', { method: 'POST', body: { fullName: m.el.querySelector('#nf').value, username: m.el.querySelector('#nu').value,
+          password: m.el.querySelector('#np').value } });
+        m.close(); FF.toast('Account created', 'ok'); loadUsers();
+      } catch (ex) { const e = m.el.querySelector('#mErr'); e.textContent = ex.message; e.classList.remove('hidden'); FF.sound.error(); }
+    });
+  });
+
+
+  (async function init() {
+    try {
+      me = await FF.staffNav('dashboard.html');
+      if (!me) return;
+      const I = FFIcons.ui;
+      const quick = [['explore.html', 'Interactive map', 'map', 'pink'], ['map-builder.html', 'Map builder', 'build', 'blue'], ['graph-lab.html', 'Graph lab', 'graph', '']];
+      $('quick').innerHTML = quick.map(([h, l, ic, c]) => `<a class="btn small ${c}" href="${h}">${I(ic, 16)} ${l}</a>`).join('');
+      $('who').textContent = `${me.fullName} · Administrator`;
+      await loadStats();
+      await loadUsers();
+    } catch (ex) { if (ex.status === 401) location.href = 'login.html'; else FF.toast(ex.message, 'error'); }
+  })();
+</script>
+</body>
+</html>
