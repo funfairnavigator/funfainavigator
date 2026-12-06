@@ -122,6 +122,8 @@ body.map-page { overflow: hidden; height: 100vh; background: #bfeccf; }
   .mapctl { bottom: 10px; right: 10px; gap: .3rem; padding: .35rem; } .mapctl .icon-btn { width: 38px; height: 38px; }
   .mini-label { display: none; } .bar-right .user-pill span { display: none; }
 }
-.mapctl { max-height: calc(100vh - 100px); overflow-y: auto; }
+.mapctl { max-height: calc(100vh - 100px); flex-wrap: wrap-reverse; align-content: flex-end; overflow: visible; }
+/* tooltip opens to the LEFT of the bar so the long text is never clipped */
+.mapctl .tooltip[data-tip]:hover::after { bottom: auto; left: auto; top: 50%; right: calc(100% + 10px); transform: translateY(-50%); }
 body.night .loading { background: linear-gradient(#1d1840, #3a2f72 70%, #5b3f7a); }
 body.night .loading .ld-card h2, body.night .loading .ld-card p { color: #f1eaff; }
