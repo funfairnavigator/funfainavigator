@@ -486,7 +486,7 @@
     $('avName').value = cur.name || '';
     $('avErr').classList.add('hidden');
     $('avOk').textContent = first ? 'Enter the funfair' : 'Save character';
-    $('avGrid').innerHTML = FFArt.AVATARS.map((a) => `<button class="av" data-key="${a.key}" aria-pressed="${a.key === avChoice}"><canvas width="192" height="240"></canvas><b>${a.name}</b><br><small class="muted">${state.privileged ? 'Admin outfit' : 'Visitor'}</small></button>`).join('');
+    $('avGrid').innerHTML = FFArt.AVATARS.map((a) => `<button class="av" data-key="${a.key}" aria-label="Character ${FFArt.AVATARS.indexOf(a) + 1}" aria-pressed="${a.key === avChoice}"><canvas width="192" height="240"></canvas><small class="muted">${state.privileged ? 'Admin outfit' : 'Visitor'}</small></button>`).join('');
     const cards = [...$('avGrid').querySelectorAll('.av')];
     cards.forEach((c) => {
       c.addEventListener('mouseenter', () => { c.hover = true; }); c.addEventListener('mouseleave', () => { c.hover = false; });
