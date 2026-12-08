@@ -59,6 +59,7 @@
     if (metres >= 40) return pick(['Wow, this path is so long...', 'My legs are tired already!']);
     return 'Just a short stroll.';
   }
+  const myRole = () => (state.privileged ? 'admin' : 'visitor');
   const isClosedPlace = (id) => { const v = state.vById.get(id); return !!(v && v.status && v.status !== 'open'); };
 
   // ───────────────────────── boot ─────────────────────────
@@ -102,7 +103,7 @@
     renderChips();
     updateHere();
     $('loading').classList.add('fade');
-    if (!FF.avatarPref.get().name) openAvatarPicker(true); // visitors and admins both choose a character and type a name
+    if (!FF.avatarPref.get(myRole()).name) openAvatarPicker(true); // visitors and admins both choose a character and type a name
     const to = params.get('to');
     if (to && state.vById.has(to)) { $('to').value = to; showInfo(to); if (state.scene) { state.scene.select(to); state.scene.focusOn(to, 1); } }
     FF.music.startOnFirstInteraction(); // browsers only allow sound after the first click or key press
@@ -148,7 +149,7 @@
 
   /** The character's name is always typed by the user (no default name). */
   async function resolveAvatar() {
-    const local = FF.avatarPref.get();
+    const local = FF.avatarPref.get(myRole());
     let key = local.key;
     if (state.me) { try { const s = await FF.api('/api/settings'); key = s.selected_avatar || key; } catch { /* keep local */ } }
     return { key: FFArt.avatarByKey(key || 'avatar_1').key, name: local.name || '' };
@@ -481,7 +482,7 @@
   // ───────────────────────── avatar picker ─────────────────────────
   let avAnim = null, avChoice = null;
   function openAvatarPicker(first) {
-    const cur = FF.avatarPref.get();
+    const cur = FF.avatarPref.get(myRole());
     avChoice = cur.key || 'avatar_1';
     $('avName').value = cur.name || '';
     $('avErr').classList.add('hidden');
@@ -516,7 +517,13 @@
   $('avOk').addEventListener('click', async () => {
     const name = $('avName').value.trim().slice(0, 16);
     if (!name) { $('avErr').textContent = 'Please type a name for your character.'; $('avErr').classList.remove('hidden'); $('avName').focus(); FF.sound.error(); return; }
-    await FF.avatarPref.save(avChoice, name, !!state.me);
+    const other = FF.avatarPref.otherName(myRole());
+    if (other && other.toLowerCase() === name.toLowerCase()) {
+      $('avErr').textContent = state.privileged ? 'That name is already used by the visitor character. Please choose a different admin name.'
+        : 'That name is already used by the admin character. Please choose a different visitor name.';
+      $('avErr').classList.remove('hidden'); $('avName').focus(); FF.sound.error(); return;
+    }
+    await FF.avatarPref.save(avChoice, name, myRole());
     $('avatarPicker').classList.add('hidden');
     cancelAnimationFrame(avAnim);
     if (state.scene) state.scene.setAvatar(avChoice, state.privileged, name);

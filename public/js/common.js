@@ -171,13 +171,21 @@
   const me = () => (mePromise = mePromise || api('/api/auth/me').catch(() => null));
 
   // ── Avatar preference: localStorage, plus the database (user_settings) for the logged-in admin ──
+  // Visitor and admin keep SEPARATE characters and names, so a name typed as a visitor
+  // never carries over to the admin pages (and the other way round).
+  const roleKey = (role) => (role === 'admin' ? 'admin' : 'visitor');
   const avatarPref = {
-    get() { return { key: store.get('ff_avatar', null), name: store.get('ff_avatar_name', null) }; },
-    async save(key, name, isLoggedIn) {
-      store.set('ff_avatar', key); store.set('ff_avatar_name', name);
-      if (isLoggedIn) { try { await api('/api/settings', { method: 'PUT', body: { selected_avatar: key } }); } catch { /* keep local copy */ } }
+    get(role) { const r = roleKey(role); return { key: store.get(`ff_avatar_${r}`, null), name: store.get(`ff_avatar_name_${r}`, null) }; },
+    /** The name saved for the OTHER role (used to stop both roles having the same name). */
+    otherName(role) { return store.get(`ff_avatar_name_${roleKey(role) === 'admin' ? 'visitor' : 'admin'}`, null); },
+    async save(key, name, role) {
+      const r = roleKey(role);
+      store.set(`ff_avatar_${r}`, key); store.set(`ff_avatar_name_${r}`, name);
+      if (r === 'admin') { try { await api('/api/settings', { method: 'PUT', body: { selected_avatar: key } }); } catch { /* keep local copy */ } }
     },
   };
+  // Old builds stored one shared name for both roles: drop it so it cannot leak into either role.
+  try { localStorage.removeItem('ff_avatar'); localStorage.removeItem('ff_avatar_name'); } catch { /* ignore */ }
 
   /** Shared top navigation for admin pages. */
   async function staffNav(active) {
