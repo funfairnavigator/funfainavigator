@@ -39,7 +39,7 @@
 
   <section class="card" id="adminUsers">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem">
-      <h2 style="margin:0">Administrator accounts</h2><button class="btn small" id="addUser">Add administrator</button></div>
+      <h2 style="margin:0">Administrator accounts</h2></div>
     <div class="table-wrap" id="users" style="margin-top:.8rem"></div>
   </section>
 </main>
@@ -101,20 +101,6 @@
     try { await FF.api(`/api/users/${b.dataset.toggle}/status`, { method: 'PATCH', body: { status: b.dataset.status } }); FF.toast('Account updated', 'ok'); loadUsers(); }
     catch (ex) { FF.toast(ex.message, 'error'); }
   });
-  $('addUser').addEventListener('click', () => {
-    const m = FF.openModal('<h2>Add administrator</h2><div id="mErr" class="msg error hidden"></div>' +
-      '<div class="field"><label for="nf">Full name</label><input id="nf"></div><div class="field"><label for="nu">Username</label><input id="nu" autocomplete="off"></div>' +
-      '<div class="field"><label for="np">Password (8+ characters)</label><input id="np" type="password" autocomplete="new-password"></div>' +
-      '<p><button class="btn" id="save">Create account</button> <button class="btn ghost" data-close>Cancel</button></p>');
-    m.el.querySelector('#save').addEventListener('click', async () => {
-      try {
-        await FF.api('/api/users', { method: 'POST', body: { fullName: m.el.querySelector('#nf').value, username: m.el.querySelector('#nu').value,
-          password: m.el.querySelector('#np').value } });
-        m.close(); FF.toast('Account created', 'ok'); loadUsers();
-      } catch (ex) { const e = m.el.querySelector('#mErr'); e.textContent = ex.message; e.classList.remove('hidden'); FF.sound.error(); }
-    });
-  });
-
 
   (async function init() {
     try {
